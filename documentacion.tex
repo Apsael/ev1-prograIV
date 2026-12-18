@@ -1,0 +1,305 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{parskip}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codeframe}{RGB}{220,220,220}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2
+}
+
+\title{Sistema de Reservas de Hotel\\
+\large Documentación del proyecto}
+\author{Programación IV -- Evaluación 1}
+\date{Diciembre 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Introducción}
+Este proyecto implementa una pequeña aplicación web para el registro de reservas de un hotel. El sistema responde a una necesidad concreta: la administradora registraba las reservas (recibidas por mensajes) en una planilla, y se requería una solución simple que permita a la recepcionista registrar reservas y que también pueda ser usada por los huéspedes desde el celular.
+
+La aplicación fue desarrollada con Laravel siguiendo la arquitectura MVC. No utiliza base de datos: los datos se almacenan en el navegador mediante \texttt{localStorage}, cumpliendo el alcance de un ejercicio pequeño y funcional.
+
+\section{Objetivos}
+\begin{itemize}
+  \item Permitir registrar reservas con los datos del huésped y la estadía.
+  \item Mostrar un listado de reservas con cálculo de noches y total.
+  \item Facilitar el uso desde celular mediante un formulario en una sola columna, con botones grandes y teclados adecuados por campo.
+  \item Diferenciar visualmente las reservas cuya fecha de entrada es el día actual.
+\end{itemize}
+
+\section{Tecnologías utilizadas}
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Componente} & \textbf{Tecnología} \\
+\midrule
+Lenguaje backend & PHP 8.2 \\
+Framework & Laravel 12 (arquitectura MVC) \\
+Vistas & Blade (plantillas de Laravel) \\
+Frontend & HTML5, CSS3, JavaScript (vanilla) \\
+Almacenamiento & \texttt{localStorage} del navegador (sin base de datos) \\
+Tipografía & DM Sans (Google Fonts) \\
+\bottomrule
+\end{tabular}
+\caption{Tecnologías del proyecto.}
+\end{table}
+
+\section{Estructura del proyecto}
+La estructura sigue la convención de Laravel, con separación de responsabilidades:
+
+\begin{lstlisting}
+hotel-reservas/
+|- app/Http/Controllers/
+|  |- ReservaController.php      # Controlador: index y create
+|- routes/
+|  |- web.php                    # Definicion de rutas
+|- resources/views/
+|  |- layouts/app.blade.php      # Layout base
+|  |- reservas/
+|     |- index.blade.php         # Vista listado
+|     |- create.blade.php        # Vista formulario
+|- public/
+|  |- css/app.css                # Estilos responsivos
+|  |- js/
+|     |- storage.js             # Acceso a localStorage
+|     |- index.js               # Logica del listado
+|     |- create.js              # Validacion y guardado
+\end{lstlisting}
+
+\subsection{Descripción de componentes}
+\begin{itemize}
+  \item \textbf{Rutas (\texttt{routes/web.php}):} define la ruta raíz (listado) y la ruta de creación de reserva.
+  \item \textbf{Controlador (\texttt{ReservaController}):} entrega las vistas correspondientes; no persiste datos en servidor porque el almacenamiento es del lado cliente.
+  \item \textbf{Vistas Blade:} definen la estructura de la interfaz. El layout contiene encabezado y contenedor común.
+  \item \textbf{storage.js:} encapsula lectura/escritura en \texttt{localStorage}, utilidades de fechas, formato monetario y catálogo de tipos de habitación.
+  \item \textbf{create.js:} valida el formulario, calcula noches/total estimado y guarda la reserva.
+  \item \textbf{index.js:} carga reservas, aplica filtro por tipo de habitación, renderiza la tabla y calcula el total general.
+\end{itemize}
+
+\section{Funcionalidades}
+
+\subsection{Formulario de reserva}
+El formulario registra la siguiente información:
+\begin{itemize}
+  \item \textbf{Huésped:} texto obligatorio, entre 3 y 60 caracteres.
+  \item \textbf{Tipo y número de documento:} selección (Cédula o Pasaporte) y número obligatorio.
+  \item \textbf{Correo electrónico:} campo de tipo \texttt{email}, obligatorio y con validación de formato.
+  \item \textbf{Tipo de habitación:} 1 Persona (180 Bs), Doble (260 Bs) o Familiar 5 personas (420 Bs).
+  \item \textbf{Cantidad de personas:} número entre 1 y 5 (\texttt{inputmode="numeric"}).
+  \item \textbf{Fecha de entrada:} desde la fecha actual en adelante (selector de fecha nativo).
+  \item \textbf{Fecha de salida:} posterior a la entrada, con un máximo de 30 noches.
+\end{itemize}
+
+Al guardar, la reserva se almacena en \texttt{localStorage} y el usuario es redirigido al listado actualizado.
+
+\subsection{Listado de reservas}
+La vista de listado muestra una tabla con las columnas: Huésped, Entrada, Salida, Noches y Total (noches $\times$ precio por noche). Incluye:
+\begin{itemize}
+  \item \textbf{Distinción de reservas que entran hoy:} se marcan con la etiqueta ``Entra hoy'' y un borde/fondo sutil, sin depender únicamente del color.
+  \item \textbf{Filtro por tipo de habitación.}
+  \item \textbf{Total general} al pie de la tabla.
+  \item Acceso al formulario mediante el botón ``Nueva reserva''.
+\end{itemize}
+
+\section{Diseño e interfaz}
+La interfaz es minimalista y sin menús. Para el uso en celular se consideró:
+\begin{itemize}
+  \item Formulario en una sola columna.
+  \item Botones de altura amplia (52 px en móvil) para facilitar el toque.
+  \item Campos con el tipo/teclado adecuado: \texttt{email}, \texttt{numeric}, \texttt{date} y \texttt{text}.
+  \item Tamaño de fuente de 16 px en campos móviles para evitar el zoom automático en iOS.
+  \item Selector de fecha nativo del navegador, más intuitivo que un desplazamiento manual por meses.
+\end{itemize}
+
+\section{Capturas de pantalla}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{docs/screenshots/listado-vacio.png}
+  \caption{Listado de reservas en estado inicial (sin registros).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{docs/screenshots/formulario-desktop.png}
+  \caption{Formulario de registro de reserva en vista de escritorio.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.42\textwidth]{docs/screenshots/formulario-mobile.png}
+  \caption{Formulario en vista móvil: una sola columna y botones grandes.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{docs/screenshots/listado-reservas.png}
+  \caption{Listado con reservas registradas. Se observan las reservas que entran hoy marcadas, el filtro y el total general.}
+\end{figure}
+
+\section{Código fuente relevante}
+
+\subsection{Rutas (routes/web.php)}
+\begin{lstlisting}[language=PHP]
+<?php
+
+use App\Http\Controllers\ReservaController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [ReservaController::class, 'index'])->name('reservas.index');
+Route::get('/reservas/crear', [ReservaController::class, 'create'])->name('reservas.create');
+\end{lstlisting}
+
+\subsection{Controlador (ReservaController.php)}
+\begin{lstlisting}[language=PHP]
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\View\View;
+
+class ReservaController extends Controller
+{
+    public function index(): View
+    {
+        return view('reservas.index');
+    }
+
+    public function create(): View
+    {
+        return view('reservas.create');
+    }
+}
+\end{lstlisting}
+
+\subsection{Almacenamiento (public/js/storage.js)}
+\begin{lstlisting}
+const STORAGE_KEY = 'hotel_reservas';
+
+const ROOM_TYPES = {
+  individual: { label: '1 Persona', precio: 180, capacidad: 1 },
+  doble:      { label: 'Doble', precio: 260, capacidad: 2 },
+  familiar:   { label: 'Familiar (5 personas)', precio: 420, capacidad: 5 }
+};
+
+function loadReservas() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    var parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) { return []; }
+}
+
+function addReserva(reserva) {
+  var reservas = loadReservas();
+  reservas.push(reserva);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(reservas));
+  return reserva;
+}
+
+function diffNights(entradaISO, salidaISO) {
+  var a = parseISODate(entradaISO);
+  var b = parseISODate(salidaISO);
+  return Math.round((b - a) / (1000 * 60 * 60 * 24));
+}
+\end{lstlisting}
+
+\subsection{Validación del formulario (extracto de create.js)}
+\begin{lstlisting}
+function validate() {
+  clearErrors();
+  var ok = true;
+  var nombre = huesped.value.trim();
+  var entrada = fechaEntrada.value;
+  var salida = fechaSalida.value;
+  var cantidad = Number(cantidadPersonas.value);
+  var today = store.todayISO();
+
+  if (nombre.length < 3 || nombre.length > 60) {
+    showError('huesped', 'El nombre debe tener entre 3 y 60 caracteres.');
+    ok = false;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.value.trim())) {
+    showError('correo', 'Ingresa un correo electronico valido.');
+    ok = false;
+  }
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 5) {
+    showError('cantidad', 'La cantidad debe ser un numero entre 1 y 5.');
+    ok = false;
+  }
+  if (entrada < today) {
+    showError('entrada', 'La fecha de entrada no puede ser anterior a hoy.');
+    ok = false;
+  }
+  var noches = store.diffNights(entrada, salida);
+  if (salida <= entrada || noches > 30) {
+    showError('salida', 'La salida debe ser posterior (maximo 30 noches).');
+    ok = false;
+  }
+  return ok;
+}
+\end{lstlisting}
+
+\subsection{Renderizado del listado (extracto de index.js)}
+\begin{lstlisting}
+function render() {
+  var reservas = getFiltered();
+  var hoy = store.todayISO();
+  tbody.innerHTML = '';
+  var total = 0;
+
+  reservas.forEach(function (r) {
+    var noches = store.diffNights(r.fechaEntrada, r.fechaSalida);
+    var totalReserva = noches * Number(r.precioNoche);
+    total += totalReserva;
+
+    var tr = document.createElement('tr');
+    if (r.fechaEntrada === hoy) { tr.className = 'row-hoy'; }
+    // ... crea celdas (huesped, entrada, salida, noches, total)
+    // ... agrega badge "Entra hoy" cuando corresponde
+    tbody.appendChild(tr);
+  });
+
+  totalGeneralEl.textContent = store.formatMoney(total);
+}
+\end{lstlisting}
+
+\section{Ejecución del proyecto}
+\begin{enumerate}
+  \item Instalar dependencias: \texttt{composer install}
+  \item Configurar entorno: copiar \texttt{.env.example} a \texttt{.env} y ejecutar \texttt{php artisan key:generate}
+  \item Iniciar servidor: \texttt{php artisan serve}
+  \item Abrir en el navegador: \url{http://127.0.0.1:8000}
+\end{enumerate}
+
+\section{Conclusión}
+La aplicación cumple los requisitos planteados: permite registrar y listar reservas con los campos solicitados, calcula noches y totales, filtra por tipo de habitación y distingue las reservas que ingresan en el día. La solución se mantiene deliberadamente simple (sin base de datos, sin sobreingeniería) y prioriza la usabilidad en dispositivos móviles, que era una condición explícita del encargo.
+
+\end{document}
